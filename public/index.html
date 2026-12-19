@@ -1,0 +1,150 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WORM GPT</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080808;color:white;
+ font-family:Arial,sans-serif;min-height:100vh;
+ display:flex;flex-direction:column;
+}
+header{
+ background:#111;border-bottom:1px solid #b00020;
+ padding:18px;text-align:center;
+}
+.logo{font-size:28px;font-weight:bold;color:#ff1744}
+header p{color:#999;font-size:12px;margin:7px}
+main{
+ width:100%;max-width:850px;margin:auto;
+ padding:20px;flex:1;display:flex;flex-direction:column;
+}
+.welcome{text-align:center;margin:45px 0 25px}
+.welcome h1{color:#ff1744;font-size:30px}
+.welcome p{color:#aaa}
+#chat{
+ flex:1;display:flex;flex-direction:column;gap:14px;
+ padding-bottom:20px;
+}
+.message{
+ padding:14px 17px;border-radius:13px;
+ max-width:90%;white-space:pre-wrap;line-height:1.7;
+ overflow-wrap:anywhere;
+}
+.user{align-self:flex-start;background:#292929}
+.bot{align-self:flex-end;background:#260b12;border:1px solid #720019}
+form{
+ display:flex;gap:9px;background:#151515;
+ border:1px solid #444;border-radius:15px;padding:10px;
+}
+textarea{
+ flex:1;background:transparent;color:white;
+ border:0;outline:0;resize:none;font-size:16px;
+ min-height:45px;padding:10px;
+}
+button{
+ background:#e00032;color:white;border:0;
+ border-radius:10px;padding:12px 20px;
+ font-size:15px;font-weight:bold;cursor:pointer;
+}
+button:disabled{opacity:.5}
+footer{text-align:center;color:#666;font-size:12px;padding:15px}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">🪱 WORM GPT</div>
+ <p>مساعدك الذكي • البرمجة • التقنية • الأمن السيبراني الأخلاقي</p>
+</header>
+
+<main>
+ <div class="welcome" id="welcome">
+  <h1>مرحباً بك في WORM GPT</h1>
+  <p>اكتب سؤالك وابدأ المحادثة مع الذكاء الاصطناعي.</p>
+ </div>
+
+ <div id="chat"></div>
+
+ <form id="form">
+  <textarea id="message" placeholder="اكتب رسالتك هنا..." required></textarea>
+  <button id="send" type="submit">إرسال</button>
+ </form>
+</main>
+
+<footer>WORM GPT © 2026</footer>
+
+<script>
+const form=document.getElementById("form");
+const input=document.getElementById("message");
+const chat=document.getElementById("chat");
+const send=document.getElementById("send");
+const welcome=document.getElementById("welcome");
+
+let history=[];
+
+function addMessage(text,type){
+ const div=document.createElement("div");
+ div.className="message "+type;
+ div.textContent=text;
+ chat.appendChild(div);
+ div.scrollIntoView({behavior:"smooth",block:"end"});
+ return div;
+}
+
+form.addEventListener("submit",async(e)=>{
+ e.preventDefault();
+ const message=input.value.trim();
+ if(!message)return;
+
+ welcome.style.display="none";
+ addMessage(message,"user");
+ input.value="";
+ send.disabled=true;
+ send.textContent="...";
+
+ const loading=addMessage("جاري التفكير...","bot");
+
+ try{
+  const response=await fetch("/api/chat",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    message,
+    history
+   })
+  });
+
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"حدث خطأ في الاتصال");
+
+  const reply=data.reply||data.message||"لم يصل رد.";
+  loading.textContent=reply;
+
+  history.push(
+   {role:"user",content:message},
+   {role:"assistant",content:reply}
+  );
+
+  if(history.length>20)history=history.slice(-20);
+
+ }catch(error){
+  loading.textContent="تعذر إرسال الرسالة: "+error.message;
+ }
+
+ send.disabled=false;
+ send.textContent="إرسال";
+ input.focus();
+});
+
+input.addEventListener("keydown",(e)=>{
+ if(e.key==="Enter"&&!e.shiftKey){
+  e.preventDefault();
+  form.requestSubmit();
+ }
+});
+</script>
+</body>
+</html>
