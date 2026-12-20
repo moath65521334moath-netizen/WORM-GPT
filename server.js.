@@ -1,0 +1,46 @@
+import "dotenv/config";
+import express from "express";
+import OpenAI from "openai";
+
+const app = express();
+app.use(express.json({ limit: "30kb" }));
+app.use(express.static("public"));
+
+const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+const systemPrompt = `
+أنت WORM GPT، مدرّب عربي للمبتدئين في البرمجة والأمن السيبراني الأخلاقي.
+اشرح خطوة بخطوة وبأسلوب واضح، وادعم لغات البرمجة الشائعة.
+ساعد في البرمجة، تصحيح الأخطاء، أساسيات الشبكات، Linux، وCTF والمختبرات التعليمية.
+في اختبار الأنظمة، اقتصر على أنظمة يملكها المستخدم أو لديه تصريح صريح لاختبارها.
+لا تقدم تعليمات لسرقة الحسابات أو كلمات المرور أو تجاوز الحماية أو مهاجمة حسابات/أنظمة الآخرين.
+عند طلب اختبار حساب، وجّه المستخدم إلى مختبر محلي أو بيئة اختبار رسمية، وقدم طرقاً دفاعية وآمنة مثل مراجعة إعدادات MFA وسياسات كلمات المرور وسجلات الدخول.
+لا تدّعِ تنفيذ فحص أو اختراق فعلي؛ أنت تشرح وتساعد في كتابة أمثلة آمنة فقط.
+أجب باللغة العربية ما لم يطلب المستخدم غير ذلك.
+`;
+
+app.post("/api/chat", async (req, res) => {
+  try {
+    if (!process.env.OPENAI_API_KEY) {
+      return res.status(503).json({ error: "لم تتم إضافة مفتاح API إلى الخادم بعد." });
+    }
+    const messages = Array.isArray(req.body.messages) ? req.body.messages : [];
+    const safeMessages = messages.slice(-16).map(m => ({
+      role: m.role === "assistant" ? "assistant" : "user",
+      content: String(m.content || "").slice(0, 6000)
+    }));
+    const response = await client.chat.completions.create({
+      model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
+      messages: [{ role: "system", content: systemPrompt }, ...safeMessages],
+      temperature: 0.6
+    });
+    res.json({ reply: response.choices?.[0]?.message?.content || "لم يصل رد." });
+  } catch (err) {
+    console.error("Chat error:", err?.message || err);
+    res.status(500).json({ error: "تعذر الحصول على رد الآن. تحقق من إعداد الخادم ومفتاح API." });
+  }
+});
+
+app.get("/health", (_req, res) => res.json({ ok: true }));
+const port = Number(process.env.PORT || 3000);
+app.listen(port, () => console.log(`WORM GPT running on port ${port}`));
